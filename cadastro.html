@@ -1,0 +1,235 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Cadastro de Aluno | Studio Alan Garcia</title>
+
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+  <link rel="icon" type="image/png" href="assets/logo-alan-garcia.png">
+</head>
+
+<body class="cadastro-body">
+
+  <main class="cadastro-container">
+
+    <header class="cadastro-header">
+      <img
+        src="assets/logo-alan-garcia.png"
+        alt="Studio Alan Garcia"
+        class="cadastro-logo"
+      >
+
+      <p class="eyebrow">STUDIO ALAN GARCIA</p>
+      <h1>Cadastre-se</h1>
+      <p>Preencha seus dados para iniciar seu cadastro.</p>
+    </header>
+
+    <form id="cadastroAlunoForm" novalidate>
+
+      <nav class="cadastro-abas" aria-label="Etapas do cadastro">
+        <button type="button" class="cadastro-aba ativa" data-aba="pessoal">
+          1. Pessoal
+        </button>
+        <button type="button" class="cadastro-aba" data-aba="contato">
+          2. Contato
+        </button>
+        <button type="button" class="cadastro-aba" data-aba="endereco">
+          3. Endereço
+        </button>
+        <button type="button" class="cadastro-aba" data-aba="acesso">
+          4. Acesso
+        </button>
+      </nav>
+
+      <!-- DADOS PESSOAIS -->
+      <section class="cadastro-etapa ativa" data-etapa="pessoal">
+        <h2>Dados pessoais</h2>
+        <p>Informe seus dados de identificação.</p>
+
+        <label>
+          Nome completo
+          <input id="cadNome" type="text" maxlength="120"
+            autocomplete="name" required>
+          <small class="campo-erro"></small>
+        </label>
+
+        <label>
+          CPF
+          <input id="cadCpf" type="text" inputmode="numeric"
+            maxlength="14" placeholder="000.000.000-00" required>
+          <small class="campo-erro"></small>
+        </label>
+
+        <label>
+          Data de nascimento
+          <input id="cadNascimento" type="date"
+            autocomplete="bday" required>
+          <small class="campo-erro"></small>
+        </label>
+
+        <label>
+          Idade
+          <input id="cadIdade" type="number" readonly
+            placeholder="Calculada automaticamente">
+        </label>
+      </section>
+
+      <!-- CONTATO -->
+      <section class="cadastro-etapa" data-etapa="contato" hidden>
+        <h2>Contato</h2>
+        <p>Como podemos entrar em contato com você?</p>
+
+        <label>
+          E-mail
+          <input id="cadEmail" type="email"
+            autocomplete="email" maxlength="150" required>
+          <small class="campo-erro"></small>
+        </label>
+
+        <label>
+          WhatsApp
+          <input id="cadWhatsapp" type="tel"
+            inputmode="numeric" autocomplete="tel"
+            maxlength="15" placeholder="(00) 00000-0000" required>
+          <small class="campo-erro"></small>
+        </label>
+      </section>
+
+      <!-- ENDEREÇO -->
+      <section class="cadastro-etapa" data-etapa="endereco" hidden>
+        <h2>Endereço</h2>
+        <p>Informe onde você mora.</p>
+
+        <label>
+          CEP
+          <input id="cadCep" type="text" inputmode="numeric"
+            maxlength="9" placeholder="00000-000" required>
+          <small class="campo-erro"></small>
+        </label>
+
+        <p id="cadCepMensagem" role="status" aria-live="polite"></p>
+
+        <label>
+          Rua
+          <input id="cadRua" type="text" maxlength="120"
+            autocomplete="address-line1" required>
+          <small class="campo-erro"></small>
+        </label>
+
+        <label>
+          Número
+          <input id="cadNumero" type="text" maxlength="15"
+            inputmode="text" placeholder="Ex.: 123 ou 12A" required>
+          <small class="campo-erro"></small>
+        </label>
+
+        <label>
+          Complemento (opcional)
+          <input id="cadComplemento" type="text" maxlength="80">
+        </label>
+
+        <label>
+          Bairro
+          <input id="cadBairro" type="text" maxlength="100" required>
+          <small class="campo-erro"></small>
+        </label>
+
+        <label>
+          Cidade
+          <input id="cadCidade" type="text" maxlength="100" required>
+          <small class="campo-erro"></small>
+        </label>
+
+        <label>
+          Estado
+          <select id="cadEstado" required>
+            <option value="">Selecione</option>
+            <option value="AC">Acre</option>
+            <option value="AL">Alagoas</option>
+            <option value="AP">Amapá</option>
+            <option value="AM">Amazonas</option>
+            <option value="BA">Bahia</option>
+            <option value="CE">Ceará</option>
+            <option value="DF">Distrito Federal</option>
+            <option value="ES">Espírito Santo</option>
+            <option value="GO">Goiás</option>
+            <option value="MA">Maranhão</option>
+            <option value="MT">Mato Grosso</option>
+            <option value="MS">Mato Grosso do Sul</option>
+            <option value="MG">Minas Gerais</option>
+            <option value="PA">Pará</option>
+            <option value="PB">Paraíba</option>
+            <option value="PR">Paraná</option>
+            <option value="PE">Pernambuco</option>
+            <option value="PI">Piauí</option>
+            <option value="RJ">Rio de Janeiro</option>
+            <option value="RN">Rio Grande do Norte</option>
+            <option value="RS">Rio Grande do Sul</option>
+            <option value="RO">Rondônia</option>
+            <option value="RR">Roraima</option>
+            <option value="SC">Santa Catarina</option>
+            <option value="SP">São Paulo</option>
+            <option value="SE">Sergipe</option>
+            <option value="TO">Tocantins</option>
+          </select>
+          <small class="campo-erro"></small>
+        </label>
+      </section>
+
+      <!-- ACESSO -->
+      <section class="cadastro-etapa" data-etapa="acesso" hidden>
+        <h2>Crie seu acesso</h2>
+        <p>Esses dados serão utilizados para entrar na sua área do aluno.</p>
+
+        <label>
+          Senha
+          <input id="cadSenha" type="password"
+            autocomplete="new-password" minlength="8"
+            required>
+          <small class="campo-erro"></small>
+        </label>
+
+        <label>
+          Confirmar senha
+          <input id="cadConfirmarSenha" type="password"
+            autocomplete="new-password" required>
+          <small class="campo-erro"></small>
+        </label>
+      </section>
+
+      <p id="cadastroMensagem" role="status" aria-live="polite"></p>
+
+      <div class="cadastro-acoes">
+        <button type="button" id="cadastroAnterior" hidden>
+          Voltar
+        </button>
+
+        <button type="button" id="cadastroProximo">
+          Próxima etapa
+        </button>
+
+        <button type="submit" id="cadastroEnviar" hidden>
+          <i class="fa-solid fa-user-plus"></i>
+          Criar cadastro
+        </button>
+      </div>
+
+    </form>
+
+    <footer class="cadastro-footer">
+      Já possui cadastro?
+      <a href="login.html">Acessar minha conta</a>
+    </footer>
+
+  </main>
+
+  <script type="module" src="js/cadastro.js"></script>
+
+</body>
+</html>
