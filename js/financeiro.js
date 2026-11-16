@@ -9,6 +9,7 @@ let firebaseFns;
 let lancamentos = {};
 let usuarioAutorizado = false;
 let carregando = false;
+let alunos = {};
 
 const porId = (id) => document.getElementById(id);
 
@@ -65,6 +66,51 @@ async function verificarAdministrador() {
     dados?.ativo === true && dados?.tipo === "admin";
 
   return usuarioAutorizado;
+}
+
+async function carregarAlunos() {
+  const campoAluno = porId("lancamentoAluno");
+
+  if (!campoAluno) return;
+
+  try {
+    const referencia = firebaseFns.ref(db, "alunos");
+    const resultado = await firebaseFns.get(referencia);
+
+    campoAluno.replaceChildren();
+
+    const opcaoInicial = document.createElement("option");
+    opcaoInicial.value = "";
+    opcaoInicial.textContent = "Selecione um aluno";
+    campoAluno.appendChild(opcaoInicial);
+
+    if (!resultado.exists()) {
+      opcaoInicial.textContent = "Nenhum aluno cadastrado";
+      return;
+    }
+
+    alunos = resultado.val();
+
+    Object.entries(alunos)
+      .sort((a, b) =>
+        (a[1].nomeCompleto || "").localeCompare(
+          b[1].nomeCompleto || "",
+          "pt-BR"
+        )
+      )
+      .forEach(([uid, aluno]) => {
+        const opcao = document.createElement("option");
+
+        opcao.value = uid;
+        opcao.textContent = aluno.nomeCompleto || "Aluno sem nome";
+
+        campoAluno.appendChild(opcao);
+      });
+
+  } catch (erro) {
+    console.error("Erro ao carregar alunos:", erro);
+    mostrarMensagem("Não foi possível carregar os alunos.", true);
+  }
 }
 
 function lancamentosDoMes() {
@@ -132,7 +178,17 @@ function renderizarLancamentos() {
   const cabecalho = document.createElement("thead");
   const linhaCabecalho = document.createElement("tr");
 
-  for (const texto of ["Data", "Descrição", "Categoria", "Tipo", "Valor", "Situação", "Ações"]) {
+  for (const texto of [
+  "Data",
+  "Aluno",
+  "Descrição",
+  "Método",
+  "Categoria",
+  "Tipo",
+  "Valor",
+  "Situação",
+  "Ações"
+]) {
     const th = document.createElement("th");
     th.textContent = texto;
     linhaCabecalho.appendChild(th);
@@ -146,9 +202,19 @@ function renderizarLancamentos() {
   for (const [id, item] of lista) {
     const linha = document.createElement("tr");
 
+        const metodosPagamento = {
+      pix: "Pix",
+      dinheiro: "Dinheiro",
+      credito: "Cartão de crédito",
+      debito: "Cartão de débito",
+      transferencia: "Transferência"
+    };
+
     const valores = [
       item.data || "—",
+      alunos[item.alunoUid]?.nomeCompleto || "Não vinculado",
       item.descricao || "—",
+      metodosPagamento[item.metodo] || "—",
       item.categoria || "—",
       item.tipo === "receita" ? "Receita" : "Despesa",
       dinheiro(item.valor),
@@ -215,26 +281,42 @@ async function salvarLancamento(evento) {
 
     const tipo = porId("lancamentoTipo").value;
     const descricao = porId("lancamentoDescricao").value.trim();
+    const alunoUid = porId("lancamentoAluno").value;
+const metodo = porId("lancamentoMetodo").value;
+
+
     const valor = Number(porId("lancamentoValor").value);
     const data = porId("lancamentoData").value;
     const categoria = porId("lancamentoCategoria").value.trim();
     const status = porId("lancamentoStatus").value;
 
-    if (!descricao || !Number.isFinite(valor) || valor <= 0 || !data) {
-      mostrarMensagem("Preencha a descrição, o valor e a data corretamente.", true);
-      return;
-    }
+if (
+  !alunoUid ||
+  !metodo ||
+  !descricao ||
+  !Number.isFinite(valor) ||
+  valor <= 0 ||
+  !data
+) {
+  mostrarMensagem(
+    "Preencha aluno, método de pagamento, descrição, valor e data.",
+    true
+  );
+  return;
+}
 
-    const novoLancamento = {
-      tipo,
-      descricao,
-      valor,
-      data,
-      categoria,
-      status,
-      criadoEm: new Date().toISOString(),
-      criadoPor: auth.currentUser.uid
-    };
+const novoLancamento = {
+  tipo,
+  alunoUid,
+  metodo,
+  descricao,
+  valor,
+  data,
+  categoria,
+  status,
+  criadoEm: new Date().toISOString(),
+  criadoPor: auth.currentUser.uid
+};
 
     const referencia = firebaseFns.push(
       firebaseFns.ref(db, CAMINHO_FINANCEIRO)
@@ -287,6 +369,22 @@ async function iniciarFinanceiro() {
     ({ db, auth, firebaseFns } = firebase);
 
     definirDatasIniciais();
+
+    await carregarAlunos();
+
+    porId("atualizarAlunosFinanceiro")?.addEventListener("click", async () => {
+  const botao = porId("atualizarAlunosFinanceiro");
+
+  botao.disabled = true;
+  botao.textContent = "Atualizando...";
+
+  await carregarAlunos();
+
+  botao.disabled = false;
+  botao.textContent = "Atualizar";
+});
+
+
 
     porId("formLancamento")?.addEventListener("submit", salvarLancamento);
     porId("financeiroAtualizar")?.addEventListener("click", carregarLancamentos);

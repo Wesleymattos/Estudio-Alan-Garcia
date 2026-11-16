@@ -91,13 +91,38 @@
           </select>
         </label>
 
-        <label>
-          Descrição
-          <input id="lancamentoDescricao"
-                 type="text" maxlength="120"
-                 placeholder="Ex.: Mensalidade ou aluguel"
-                 required>
-        </label>
+<label>
+  Aluno
+  <div class="campo-aluno-container">
+    <select id="lancamentoAluno" required>
+      <option value="">Selecione o aluno</option>
+    </select>
+
+    <button type="button" id="atualizarAlunosFinanceiro">
+      Atualizar
+    </button>
+  </div>
+</label>
+
+<label>
+  Descrição
+  <input id="lancamentoDescricao"
+         type="text" maxlength="120"
+         placeholder="Ex.: Mensalidade de novembro"
+         required>
+</label>
+
+<label>
+  Método de pagamento
+  <select id="lancamentoMetodo" required>
+    <option value="">Selecione</option>
+    <option value="pix">Pix</option>
+    <option value="dinheiro">Dinheiro</option>
+    <option value="credito">Cartão de crédito</option>
+    <option value="debito">Cartão de débito</option>
+    <option value="transferencia">Transferência</option>
+  </select>
+</label>
 
         <label>
           Valor (R$)
@@ -146,6 +171,47 @@
       </form>
     </section>
 
+
+    <!-- CONTRATOS DOS ALUNOS -->
+    <section class="financeiro-painel">
+      <div class="financeiro-secao-header">
+        <div>
+          <h2>Contratos dos alunos</h2>
+          <p>Selecione um aluno para anexar o contrato ao cadastro correto.</p>
+        </div>
+      </div>
+
+      <form id="formAnexarContrato" class="financeiro-form">
+        <label>
+          Aluno
+          <select id="contratoAluno" required>
+            <option value="">Carregando alunos...</option>
+          </select>
+        </label>
+
+        <label>
+          Arquivo do contrato
+          <input
+            id="contratoArquivo"
+            type="file"
+            accept=".pdf,.doc,.docx"
+            required
+          >
+        </label>
+
+        <div class="financeiro-form-acoes">
+          <button id="btnAnexarContrato" class="btn btn-primary" type="submit">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            Anexar contrato
+          </button>
+        </div>
+
+        <p id="contratoMensagem" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+
+
     <section class="financeiro-painel">
 
       <div class="financeiro-secao-header">
@@ -191,5 +257,6 @@
   </main>
 
   <script type="module" src="js/financeiro.js"></script>
+  <script type="module" src="js/contratos.js"></script>
 </body>
 </html>
