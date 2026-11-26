@@ -286,19 +286,57 @@ function showAdmin() {
 
 function updateAdminUser(userData, firebaseUser) {
 
-  const nameElement =
-    $("#adminUserName");
-
-
-  if (!nameElement) {
-    return;
-  }
-
-
-  nameElement.textContent =
+  const nome =
     userData.nome ||
     firebaseUser.displayName ||
     "Administrador";
+
+  // Nome na sidebar
+  const nameElement = $("#adminUserName");
+
+  if (nameElement) {
+    nameElement.textContent = nome;
+  }
+
+  // Iniciais do usuário
+  const avatarElement = $("#adminUserAvatar");
+
+  if (avatarElement) {
+    const iniciais = nome
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(parte => parte[0].toUpperCase())
+      .join("");
+
+    avatarElement.textContent = iniciais;
+  }
+
+  // Cargo
+  const roleElement = $("#adminUserRole");
+
+  if (roleElement) {
+    const cargos = {
+      admin: "Administrador",
+      professor: "Professor",
+      estagiario: "Estagiário",
+      aluno: "Aluno"
+    };
+
+    roleElement.textContent =
+      cargos[userData.tipo] || "Usuário";
+  }
+
+  // Saudação do Dashboard
+  const welcomeElement = $("#adminWelcomeName");
+
+  if (welcomeElement) {
+    const primeiroNome = nome.trim().split(/\s+/)[0];
+
+    welcomeElement.textContent =
+      `Olá, ${primeiroNome}! 👋`;
+  }
 
 }
 
