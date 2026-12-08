@@ -1,4 +1,9 @@
 
+
+
+import { initFirebase } from "./firebase-app.js";
+
+
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.querySelector("#cadastroAlunoForm");
   if (!form) return;
@@ -369,20 +374,203 @@ if (!erro && input.id === "cadWhatsapp") {
   }
 
   // =====================================================
-  // ENVIO - TEMPORARIAMENTE SEM FIREBASE
+  // ENVIO - FIREBASE
   // =====================================================
 
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    if (!validarEtapa(3)) {
-      mostrarMensagem("Confira sua senha e a confirmação.", true);
-      return;
+    // Valida todas as etapas novamente
+    for (let i = 0; i < camposPorEtapa.length; i++) {
+      if (!validarEtapa(i)) {
+        mostrarEtapa(i);
+        mostrarMensagem(
+          "Confira os campos destacados antes de continuar.",
+          true
+        );
+        return;
+      }
     }
 
-    mostrarMensagem(
-      "Validações concluídas! A integração com Firebase será implementada na próxima etapa."
-    );
+    const botaoEnviar = btnEnviar;
+    let usuarioCriado = null;
+
+    if (botaoEnviar.disabled) return;
+
+    botaoEnviar.disabled = true;
+    botaoEnviar.innerHTML =
+      '<i class="fa-solid fa-spinner fa-spin"></i> Criando cadastro...';
+
+    try {
+      mostrarMensagem("Conectando ao sistema...");
+
+      const firebase = await initFirebase();
+
+      if (!firebase) {
+        throw new Error("FIREBASE_UNAVAILABLE");
+      }
+
+      const { auth, db, firebaseFns } = firebase;
+
+      const nome = campo("cadNome").value.trim();
+      const email = campo("cadEmail").value.trim().toLowerCase();
+      const cpf = campo("cadCpf").value.trim();
+      const whatsapp = campo("cadWhatsapp").value.trim();
+      const nascimento = campo("cadNascimento").value;
+      const idade = Number(campo("cadIdade").value);
+
+      const cep = campo("cadCep").value.trim();
+
+      const senha = campo("cadSenha").value;
+
+      const agora = new Date().toISOString();
+
+      mostrarMensagem("Criando sua conta...");
+
+      // Cria a conta no Firebase Authentication
+      const resultado =
+        await firebaseFns.createUserWithEmailAndPassword(
+          auth,
+          email,
+          senha
+        );
+
+      usuarioCriado = resultado.user;
+
+      const uid = usuarioCriado.uid;
+
+      // Dados compatíveis com o cadastro administrativo
+      const alunoData = {
+        nomeCompleto: nome,
+        email: email,
+        whatsapp: whatsapp,
+        cpf: cpf,
+
+        endereco: {
+          cep: cep,
+          rua: campo("cadRua").value.trim(),
+          numero: campo("cadNumero").value.trim(),
+          complemento: campo("cadComplemento").value.trim(),
+          bairro: campo("cadBairro").value.trim(),
+          cidade: campo("cadCidade").value.trim(),
+          estado: campo("cadEstado").value
+        },
+
+        idade: idade,
+        dataNascimento: nascimento,
+
+        objetivo: "",
+
+        peso: {
+          pesoInicial: 0,
+          dataPesoInicial: "",
+          pesoAtual: 0,
+          dataPesoAtual: ""
+        },
+
+        observacao: "",
+        status: "ativo",
+        dataCadastro: agora
+      };
+
+      const usuarioData = {
+        nome: nome,
+        email: email,
+        tipo: "aluno",
+        ativo: true,
+        dataCadastro: agora
+      };
+
+      mostrarMensagem("Salvando seus dados...");
+
+      // Grava os dois registros em uma única operação
+      await firebaseFns.update(
+        firebaseFns.ref(db),
+        {
+          [`alunos/${uid}`]: alunoData,
+          [`usuarios/${uid}`]: usuarioData
+        }
+      );
+
+      mostrarMensagem(
+        "Cadastro realizado com sucesso!",
+        false
+      );
+
+      // Encerra a sessão criada automaticamente pelo cadastro
+      try {
+        await firebaseFns.signOut(auth);
+      } catch (signOutError) {
+        console.warn(
+          "Não foi possível encerrar a sessão automaticamente:",
+          signOutError
+        );
+      }
+
+      mostrarMensagem(
+        "Cadastro concluído! Redirecionando para o login..."
+      );
+
+      setTimeout(() => {
+        window.location.href = "login.html";
+      }, 1800);
+
+    } catch (error) {
+      console.error("Erro no cadastro público:", error);
+
+      // Se a conta foi criada, mas os dados não foram salvos,
+      // tentamos excluir a conta recém-criada.
+      if (usuarioCriado) {
+        try {
+          const firebase = await initFirebase();
+
+          await firebase.firebaseFns.deleteUser(usuarioCriado);
+
+        } catch (rollbackError) {
+          console.error(
+            "Não foi possível desfazer a criação da conta:",
+            rollbackError
+          );
+        }
+      }
+
+      let texto = "Não foi possível concluir seu cadastro.";
+
+      switch (error.code || error.message) {
+        case "auth/email-already-in-use":
+          texto = "Este e-mail já possui uma conta cadastrada.";
+          break;
+
+        case "auth/invalid-email":
+          texto = "O e-mail informado é inválido.";
+          break;
+
+        case "auth/weak-password":
+          texto = "A senha informada é muito fraca.";
+          break;
+
+        case "auth/network-request-failed":
+          texto = "Falha de conexão. Verifique sua internet.";
+          break;
+
+        case "PERMISSION_DENIED":
+        case "database/permission-denied":
+          texto =
+            "O Firebase bloqueou a gravação. Precisamos ajustar as regras de segurança.";
+          break;
+
+        case "FIREBASE_UNAVAILABLE":
+          texto = "O Firebase não está disponível no momento.";
+          break;
+      }
+
+      mostrarMensagem(texto, true);
+
+    } finally {
+      botaoEnviar.disabled = false;
+      botaoEnviar.innerHTML =
+        '<i class="fa-solid fa-user-plus"></i> Criar cadastro';
+    }
   });
 
   mostrarEtapa(0);
