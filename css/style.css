@@ -768,6 +768,30 @@ footer {
   margin: 0 0 25px;
 }
 
+.login-buttons {
+  display: flex;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.login-buttons .btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.login-buttons .btn-secondary {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+.login-buttons .btn-secondary:hover {
+  background: rgba(245, 155, 58, 0.10);
+}
+
 .demo-note {
   margin-top: 16px;
   color: var(--muted);
@@ -6085,6 +6109,10 @@ footer a:hover {
   .login-loading {
     min-height: 230px;
   }
+
+  .login-buttons {
+  flex-direction: column;
+}
 }
 
 /* =====================================================
