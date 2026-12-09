@@ -18,6 +18,7 @@ let auth = null;
 
 let firebaseRef = null;
 let firebaseGet = null;
+let firebaseUpdate = null;
 let firebaseOnAuthStateChanged = null;
 
 
@@ -103,6 +104,9 @@ async function initStudentListFirebase() {
 
     firebaseGet =
       firebaseDatabase.get;
+
+    firebaseUpdate =
+      firebaseDatabase.update;
 
     firebaseOnAuthStateChanged =
       firebaseAuth.onAuthStateChanged;
@@ -490,6 +494,32 @@ function renderStudents() {
               <i class="fa-solid fa-pen"></i>
             </button>
 
+
+          ${
+  student.ativo !== false
+    ? `
+      <button
+        type="button"
+        class="student-action-btn"
+        title="Desativar aluno"
+        data-student-action="deactivate"
+        data-student-id="${student.uid}"
+      >
+        <i class="fa-solid fa-user-slash"></i>
+      </button>
+    `
+    : `
+      <button
+        type="button"
+        class="student-action-btn"
+        title="Reativar aluno"
+        data-student-action="reactivate"
+        data-student-id="${student.uid}"
+      >
+        <i class="fa-solid fa-user-check"></i>
+      </button>
+    `
+}
           </div>
 
         </td>
@@ -561,6 +591,18 @@ function bindStudentActions() {
 
           }
 
+          if (action === "deactivate") {
+
+  deactivateStudent(student, button);
+
+}
+
+if (action === "reactivate") {
+
+  reactivateStudent(student, button);
+
+}
+
         }
       );
 
@@ -569,6 +611,117 @@ function bindStudentActions() {
 
 }
 
+
+
+// ============================================================
+// DESATIVAR ALUNO
+// ============================================================
+
+async function deactivateStudent(student, button) {
+
+  const confirmed = window.confirm(
+    `Deseja realmente desativar o acesso de ${student.nomeCompleto || "este aluno"}?\n\n` +
+    "Os dados e históricos serão preservados."
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+
+    if (!firebaseUpdate || !firebaseRef || !db) {
+    window.alert("Firebase não está conectado.");
+    return;
+  }
+
+  try {
+
+    button.disabled = true;
+
+    const userRef = firebaseRef(
+      db,
+      `usuarios/${student.uid}`
+    );
+
+    await firebaseUpdate(userRef, {
+      ativo: false
+    });
+
+    student.ativo = false;
+
+    renderStudents();
+
+    window.alert(
+      "Aluno desativado com sucesso!"
+    );
+
+  } catch (error) {
+
+    console.error("Erro ao desativar aluno:", error);
+
+    window.alert(
+      "Não foi possível desativar o aluno."
+    );
+
+    button.disabled = false;
+
+  }
+
+}
+
+
+
+// ============================================================
+// REATIVAR ALUNO
+// ============================================================
+
+async function reactivateStudent(student, button) {
+
+  const confirmed = window.confirm(
+    `Deseja realmente reativar o acesso de ${student.nomeCompleto || "este aluno"}?`
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  if (!firebaseUpdate || !firebaseRef || !db) {
+    window.alert("Firebase não está conectado.");
+    return;
+  }
+
+  try {
+
+    button.disabled = true;
+
+    const userRef = firebaseRef(
+      db,
+      `usuarios/${student.uid}`
+    );
+
+    await firebaseUpdate(userRef, {
+      ativo: true
+    });
+
+    student.ativo = true;
+
+    renderStudents();
+
+    window.alert("Aluno reativado com sucesso!");
+
+  } catch (error) {
+
+    console.error("Erro ao reativar aluno:", error);
+
+    window.alert(
+      "Não foi possível reativar o aluno."
+    );
+
+    button.disabled = false;
+
+  }
+
+}
 
 // ============================================================
 // VISUALIZAR
