@@ -628,8 +628,7 @@ async function deactivateStudent(student, button) {
     return;
   }
 
-
-    if (!firebaseUpdate || !firebaseRef || !db) {
+  if (!firebaseUpdate || !firebaseRef || !db) {
     window.alert("Firebase não está conectado.");
     return;
   }
@@ -638,16 +637,19 @@ async function deactivateStudent(student, button) {
 
     button.disabled = true;
 
-    const userRef = firebaseRef(
-      db,
-      `usuarios/${student.uid}`
+    // Atualiza os dois registros simultaneamente
+    const updates = {};
+
+    updates[`usuarios/${student.uid}/ativo`] = false;
+    updates[`alunos/${student.uid}/status`] = "inativo";
+
+    await firebaseUpdate(
+      firebaseRef(db),
+      updates
     );
 
-    await firebaseUpdate(userRef, {
-      ativo: false
-    });
-
     student.ativo = false;
+    student.status = "inativo";
 
     renderStudents();
 
@@ -668,7 +670,6 @@ async function deactivateStudent(student, button) {
   }
 
 }
-
 
 
 // ============================================================
@@ -694,16 +695,19 @@ async function reactivateStudent(student, button) {
 
     button.disabled = true;
 
-    const userRef = firebaseRef(
-      db,
-      `usuarios/${student.uid}`
+    // Atualiza os dois registros simultaneamente
+    const updates = {};
+
+    updates[`usuarios/${student.uid}/ativo`] = true;
+    updates[`alunos/${student.uid}/status`] = "ativo";
+
+    await firebaseUpdate(
+      firebaseRef(db),
+      updates
     );
 
-    await firebaseUpdate(userRef, {
-      ativo: true
-    });
-
     student.ativo = true;
+    student.status = "ativo";
 
     renderStudents();
 
@@ -722,7 +726,6 @@ async function reactivateStudent(student, button) {
   }
 
 }
-
 // ============================================================
 // VISUALIZAR
 // ============================================================

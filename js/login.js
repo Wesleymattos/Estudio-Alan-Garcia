@@ -225,16 +225,20 @@ if (user && loginLoadingStartedAt) {
   }
 
 }
-
 // ============================================================
 // MOSTRAR LOGIN
 // ============================================================
 
 function showLogin(message = "") {
 
+  // Encerra o listener do dashboard
+  if (unsubscribeDashboardStudents) {
+    unsubscribeDashboardStudents();
+    unsubscribeDashboardStudents = null;
+  }
 
   loginLoadingStartedAt = 0;
-setLoginLoading(false);
+  setLoginLoading(false);
 
   if (loginView) {
     loginView.hidden = false;
@@ -244,14 +248,10 @@ setLoginLoading(false);
     adminView.hidden = true;
   }
 
-
   closeMobileMenu();
 
-
   if (loginMessage) {
-
     loginMessage.textContent = message;
-
   }
 }
 
@@ -634,82 +634,79 @@ function updateSectionHeader(sectionName) {
 
 }
 
-
 // ============================================================
 // DASHBOARD
 // ============================================================
 
-async function updateDashboard() {
+let unsubscribeDashboardStudents = null;
 
-  let studentsCount = 0;
+function updateDashboard() {
 
-
-  // -----------------------------------------
-  // ALUNOS
-  // -----------------------------------------
+  // Evita criar listeners duplicados
+  if (unsubscribeDashboardStudents) {
+    return;
+  }
 
   if (
-    FIREBASE_ENABLED &&
-    db &&
-    firebaseFns &&
-    auth?.currentUser
+    !FIREBASE_ENABLED ||
+    !db ||
+    !firebaseFns ||
+    !auth?.currentUser
   ) {
+    return;
+  }
 
-    try {
+  const studentsRef = firebaseFns.ref(db, "alunos");
 
-      const studentsRef =
-        firebaseFns.ref(
-          db,
-          "alunos"
-        );
+  unsubscribeDashboardStudents = firebaseFns.onValue(
+    studentsRef,
 
+    (snapshot) => {
 
-      const snapshot =
-        await firebaseFns.get(
-          studentsRef
-        );
-
+      let activeCount = 0;
+      let inactiveCount = 0;
 
       if (snapshot.exists()) {
 
-        const students =
-          snapshot.val();
+        const students = Object.values(snapshot.val());
 
+        students.forEach(student => {
 
-        studentsCount =
-          Object.values(students)
-            .filter(
-              student =>
-                student &&
-                student.status !== "inativo"
-            )
-            .length;
+          if (!student) return;
+
+          if (student.status === "inativo") {
+            inactiveCount++;
+          } else {
+            activeCount++;
+          }
+
+        });
 
       }
 
-    } catch (error) {
+      // Atualiza alunos ativos
+      const studentsElement = $("#dashboardStudents");
 
+      if (studentsElement) {
+        studentsElement.textContent = activeCount;
+      }
+
+      // Atualiza alunos inativos
+      const inactiveStudentsElement = $("#dashboardInactiveStudents");
+
+      if (inactiveStudentsElement) {
+        inactiveStudentsElement.textContent = inactiveCount;
+      }
+
+    },
+
+    (error) => {
       console.error(
-        "Erro ao carregar alunos:",
+        "Erro ao acompanhar alunos em tempo real:",
         error
       );
-
     }
-
-  }
-
-
-  const studentsElement =
-    $("#dashboardStudents");
-
-
-  if (studentsElement) {
-
-    studentsElement.textContent =
-      studentsCount;
-
-  }
-
+  );
 
 }
 

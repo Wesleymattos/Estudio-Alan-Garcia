@@ -60,9 +60,10 @@ export async function initFirebase() {
     updatePassword: firebaseAuth.updatePassword,
 
     // Realtime Database
-    ref: firebaseDatabase.ref,
-    get: firebaseDatabase.get,
-    set: firebaseDatabase.set,
+ref: firebaseDatabase.ref,
+get: firebaseDatabase.get,
+onValue: firebaseDatabase.onValue,
+set: firebaseDatabase.set,
     push: firebaseDatabase.push,
     remove: firebaseDatabase.remove,
     update: firebaseDatabase.update,
