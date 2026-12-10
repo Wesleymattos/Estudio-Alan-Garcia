@@ -14,6 +14,8 @@ import { initFirebase } from "./firebase-app.js";
 let db = null;
 let auth = null;
 let firebaseFns = null;
+let unsubscribeStudentStatus = null;
+let studentAccessBlocked = false;
 
 
 // ============================================================
@@ -1102,6 +1104,80 @@ function setupPasswordChange() {
 
 
 // ============================================================
+// MONITORAR STATUS DO ALUNO EM TEMPO REAL
+// ============================================================
+
+function monitorStudentStatus(uid) {
+
+  // Evita listeners duplicados
+  if (unsubscribeStudentStatus) {
+    unsubscribeStudentStatus();
+    unsubscribeStudentStatus = null;
+  }
+
+  const userRef = firebaseFns.ref(
+    db,
+    `usuarios/${uid}/ativo`
+  );
+
+  unsubscribeStudentStatus = firebaseFns.onValue(
+    userRef,
+
+    async (snapshot) => {
+
+      if (snapshot.val() !== true) {
+
+        if (studentAccessBlocked) return;
+
+        studentAccessBlocked = true;
+
+        console.warn("Acesso do aluno desativado.");
+
+        if (unsubscribeStudentStatus) {
+          unsubscribeStudentStatus();
+          unsubscribeStudentStatus = null;
+        }
+
+        try {
+          await firebaseFns.signOut(auth);
+        } catch (error) {
+          console.error("Erro ao encerrar sessão:", error);
+        }
+
+        showAccessMessage(
+          "Seu acesso foi desativado pelo administrador."
+        );
+      }
+
+    },
+
+    async (error) => {
+
+      console.error(
+        "Erro ao monitorar status do aluno:",
+        error
+      );
+
+      if (studentAccessBlocked) return;
+
+      studentAccessBlocked = true;
+
+      try {
+        await firebaseFns.signOut(auth);
+      } catch (signOutError) {
+        console.error("Erro ao encerrar sessão:", signOutError);
+      }
+
+      showAccessMessage(
+        "Não foi possível verificar seu acesso. Entre novamente."
+      );
+
+    }
+  );
+
+}
+
+// ============================================================
 // VERIFICAR USUÁRIO
 // ============================================================
 
@@ -1112,6 +1188,11 @@ async function handleStudentAuth(user) {
   // ----------------------------------------------------------
 
 if (!user) {
+
+  if (unsubscribeStudentStatus) {
+    unsubscribeStudentStatus();
+    unsubscribeStudentStatus = null;
+  }
 
   if (studentLoading) {
     studentLoading.classList.add("hidden");
@@ -1233,6 +1314,8 @@ if (!user) {
 
    const studentData =
   studentSnapshot.val();
+
+  monitorStudentStatus(user.uid);
 
 
 // --------------------------------------------------------
