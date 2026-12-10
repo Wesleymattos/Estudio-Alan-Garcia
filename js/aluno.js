@@ -18,6 +18,16 @@ let unsubscribeStudentStatus = null;
 let studentAccessBlocked = false;
 
 
+
+// Listeners da agenda em tempo real
+let unsubscribeStudentAgenda = null;
+let unsubscribeStudentFixedAgenda = null;
+
+// Dados recebidos do Firebase
+let studentAgendaData = {};
+let studentFixedAgendaData = {};
+
+
 // ============================================================
 // UTILITÁRIO
 // ============================================================
@@ -335,162 +345,269 @@ function renderStudent(studentData) {
 // ============================================================
 
 
+function stopStudentAgendaListeners() {
+  if (unsubscribeStudentAgenda) {
+    unsubscribeStudentAgenda();
+    unsubscribeStudentAgenda = null;
+  }
+
+  if (unsubscribeStudentFixedAgenda) {
+    unsubscribeStudentFixedAgenda();
+    unsubscribeStudentFixedAgenda = null;
+  }
+
+  studentAgendaData = {};
+  studentFixedAgendaData = {};
+}
+
+
+// ============================================================
+// RECONSTRUIR A AGENDA DO ALUNO
+// ============================================================
+
+function rebuildStudentAgenda(uid) {
+  const list = $("#studentAgendaList");
+  if (!list) return;
+
+  const now = new Date();
+  const appointments = [];
+
+  // ----------------------------------------------------------
+  // COMPROMISSOS AVULSOS
+  // ----------------------------------------------------------
+
+  if (studentAgendaData) {
+    Object.entries(studentAgendaData).forEach(([id, item]) => {
+      if (!item.date || !item.time) return;
+
+      const dateTime = new Date(
+        `${item.date}T${item.time}:00`
+      );
+
+      if (dateTime < now) return;
+
+      appointments.push({
+        id,
+        ...item,
+        tipo: "avulso"
+      });
+    });
+  }
+
+  // ----------------------------------------------------------
+  // TREINOS FIXOS / RECORRENTES
+  // ----------------------------------------------------------
+
+  if (studentFixedAgendaData) {
+    const dayNames = [
+      "domingo",
+      "segunda",
+      "terca",
+      "quarta",
+      "quinta",
+      "sexta",
+      "sabado"
+    ];
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const horizon = new Date(today);
+    horizon.setDate(horizon.getDate() + 56);
+
+    for (
+      const [scheduleId, schedule]
+      of Object.entries(studentFixedAgendaData)
+    ) {
+      if (
+        schedule.ativo !== true ||
+        schedule.clientId !== uid ||
+        !schedule.dataInicio
+      ) {
+        continue;
+      }
+
+      const startDate = new Date(
+        `${schedule.dataInicio}T00:00:00`
+      );
+
+      const endDate = schedule.dataFim
+        ? new Date(`${schedule.dataFim}T23:59:59`)
+        : null;
+
+      for (
+        let date = new Date(today);
+        date <= horizon;
+        date.setDate(date.getDate() + 1)
+      ) {
+        if (date < startDate) continue;
+        if (endDate && date > endDate) continue;
+
+        const dayName = dayNames[date.getDay()];
+        const days = schedule.dias || {};
+
+        const time = Array.isArray(days)
+          ? (days.includes(dayName) ? schedule.time : null)
+          : days[dayName];
+
+        if (!time) continue;
+
+        const dateString = [
+          date.getFullYear(),
+          String(date.getMonth() + 1).padStart(2, "0"),
+          String(date.getDate()).padStart(2, "0")
+        ].join("-");
+
+        const dateTime = new Date(
+          `${dateString}T${time}:00`
+        );
+
+        if (dateTime < now) continue;
+
+        appointments.push({
+          id: `fixo_${scheduleId}_${dateString}`,
+          date: dateString,
+          time,
+          service: schedule.service || "Treino fixo",
+          notes: "Treino recorrente",
+          tipo: "fixo"
+        });
+      }
+    }
+  }
+
+  // ----------------------------------------------------------
+  // ORDENAÇÃO
+  // ----------------------------------------------------------
+
+  appointments.sort((a, b) =>
+    `${a.date} ${a.time}`.localeCompare(
+      `${b.date} ${b.time}`
+    )
+  );
+
+  // ----------------------------------------------------------
+  // ATUALIZAR INTERFACE
+  // ----------------------------------------------------------
+
+  renderStudentAgenda(appointments);
+  updateAgendaSummary(appointments);
+
+  if (appointments.length === 0) {
+    list.innerHTML = `
+      <div class="student-empty-state">
+        <i class="fa-solid fa-calendar-xmark"></i>
+        <h3>Nenhum treino agendado</h3>
+        <p>Seus próximos horários aparecerão aqui.</p>
+      </div>
+    `;
+  }
+}
+
+
+// ============================================================
+// CARREGAR AGENDA EM TEMPO REAL
+// ============================================================
 
 async function loadStudentAgenda(uid) {
   const list = $("#studentAgendaList");
   if (!list) return;
 
-  try {
-    const now = new Date();
+  // Evita listeners duplicados
+  stopStudentAgendaListeners();
 
-    const [agendaSnapshot, fixedSnapshot] =
-      await Promise.all([
-        firebaseFns.get(
-          firebaseFns.ref(db, `agendaAluno/${uid}`)
-        ),
-        firebaseFns.get(
-          firebaseFns.ref(db, "agendaFixa")
-        )
-      ]);
+  return new Promise((resolve) => {
+    let agendaLoaded = false;
+    let fixedAgendaLoaded = false;
+    let initialResolved = false;
 
-    const appointments = [];
-
-    // Compromissos avulsos
-    if (agendaSnapshot.exists()) {
-      Object.entries(agendaSnapshot.val()).forEach(
-        ([id, item]) => {
-          if (!item.date || !item.time) return;
-
-          const dateTime = new Date(
-            `${item.date}T${item.time}:00`
-          );
-
-          if (dateTime < now) return;
-
-          appointments.push({
-            id,
-            ...item,
-            tipo: "avulso"
-          });
-        }
+    function handleError(error, source) {
+      console.error(
+        `Erro ao monitorar ${source}:`,
+        error
       );
+
+      if (initialResolved) return;
+
+      initialResolved = true;
+
+      stopStudentAgendaListeners();
+
+      list.innerHTML = `
+        <div class="student-empty-state">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <h3>Não foi possível carregar a agenda</h3>
+          <p>Tente atualizar a página.</p>
+        </div>
+      `;
+
+      // Mantém o restante da área do aluno funcionando
+      resolve();
     }
 
-    // Treinos fixos
-    if (fixedSnapshot.exists()) {
-      const schedules = fixedSnapshot.val();
+    function updateAgenda() {
+      if (!agendaLoaded || !fixedAgendaLoaded) return;
 
-      const dayNames = [
-        "domingo",
-        "segunda",
-        "terca",
-        "quarta",
-        "quinta",
-        "sexta",
-        "sabado"
-      ];
+      rebuildStudentAgenda(uid);
 
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      const horizon = new Date(today);
-      horizon.setDate(horizon.getDate() + 56);
-
-      for (const [scheduleId, schedule] of Object.entries(schedules)) {
-        if (
-          schedule.ativo !== true ||
-          schedule.clientId !== uid ||
-          !schedule.dataInicio
-        ) {
-          continue;
-        }
-
-        const startDate = new Date(
-          `${schedule.dataInicio}T00:00:00`
-        );
-
-        const endDate = schedule.dataFim
-          ? new Date(`${schedule.dataFim}T23:59:59`)
-          : null;
-
-        for (
-          let date = new Date(today);
-          date <= horizon;
-          date.setDate(date.getDate() + 1)
-        ) {
-          if (date < startDate) continue;
-          if (endDate && date > endDate) continue;
-
-          const dayName = dayNames[date.getDay()];
-
-          // Aceita os dois formatos de dias:
-          // ["segunda", "quinta"] com time separado
-          // {"segunda":"16:00", "quinta":"16:00"}
-          const days = schedule.dias || {};
-
-          const time = Array.isArray(days)
-            ? (days.includes(dayName) ? schedule.time : null)
-            : days[dayName];
-
-          if (!time) continue;
-
-          const dateString = [
-            date.getFullYear(),
-            String(date.getMonth() + 1).padStart(2, "0"),
-            String(date.getDate()).padStart(2, "0")
-          ].join("-");
-
-          const dateTime = new Date(
-            `${dateString}T${time}:00`
-          );
-
-          if (dateTime < now) continue;
-
-          appointments.push({
-            id: `fixo_${scheduleId}_${dateString}`,
-            date: dateString,
-            time,
-            service: schedule.service || "Treino fixo",
-            notes: "Treino recorrente",
-            tipo: "fixo"
-          });
-        }
+      if (!initialResolved) {
+        initialResolved = true;
+        resolve();
       }
     }
 
-    appointments.sort((a, b) =>
-      `${a.date} ${a.time}`.localeCompare(
-        `${b.date} ${b.time}`
-      )
+    // --------------------------------------------------------
+    // OBSERVAR COMPROMISSOS AVULSOS
+    // --------------------------------------------------------
+
+    const agendaRef = firebaseFns.ref(
+      db,
+      `agendaAluno/${uid}`
     );
 
-    renderStudentAgenda(appointments);
-    updateAgendaSummary(appointments);
+    unsubscribeStudentAgenda = firebaseFns.onValue(
+      agendaRef,
 
-    if (appointments.length === 0) {
-      list.innerHTML = `
-        <div class="student-empty-state">
-          <i class="fa-solid fa-calendar-xmark"></i>
-          <h3>Nenhum treino agendado</h3>
-          <p>Seus próximos horários aparecerão aqui.</p>
-        </div>
-      `;
-    }
+      (snapshot) => {
+        studentAgendaData = snapshot.exists()
+          ? snapshot.val()
+          : {};
 
-  } catch (error) {
-    console.error(
-      "Erro ao carregar agenda do aluno:",
-      error
+        agendaLoaded = true;
+        updateAgenda();
+      },
+
+      (error) => {
+        handleError(error, "agenda do aluno");
+      }
     );
 
-    list.innerHTML = `
-      <div class="student-empty-state">
-        <i class="fa-solid fa-triangle-exclamation"></i>
-        <h3>Não foi possível carregar a agenda</h3>
-        <p>Tente atualizar a página.</p>
-      </div>
-    `;
-  }
+    // --------------------------------------------------------
+    // OBSERVAR AGENDAS FIXAS
+    // --------------------------------------------------------
+
+    const fixedAgendaRef = firebaseFns.ref(
+      db,
+      "agendaFixa"
+    );
+
+    unsubscribeStudentFixedAgenda = firebaseFns.onValue(
+      fixedAgendaRef,
+
+      (snapshot) => {
+        studentFixedAgendaData = snapshot.exists()
+          ? snapshot.val()
+          : {};
+
+        fixedAgendaLoaded = true;
+        updateAgenda();
+      },
+
+      (error) => {
+        handleError(error, "agendas fixas");
+      }
+    );
+  });
 }
 
 
