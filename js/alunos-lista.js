@@ -218,17 +218,19 @@ const usersData =
       const userData =
         usersData[uid] || {};
 
-      return {
+return {
 
-        uid,
+  uid,
 
-        ...student,
+  ...student,
 
-        ativo:
-          userData.ativo !== false
+  ativo:
+    userData.ativo !== false,
 
-      };
+  tipo:
+    userData.tipo || "aluno"
 
+};
     }
   );
 
@@ -494,6 +496,22 @@ function renderStudents() {
               <i class="fa-solid fa-pen"></i>
             </button>
 
+            <button
+  type="button"
+  class="student-action-btn"
+  title="${student.tipo === "admin" || student.tipo === "adm"
+    ? "Tornar aluno"
+    : "Tornar administrador"}"
+  data-student-action="toggle-role"
+  data-student-id="${student.uid}"
+>
+  <i class="fa-solid ${
+    student.tipo === "admin" || student.tipo === "adm"
+      ? "fa-user"
+      : "fa-user-shield"
+  }"></i>
+</button>
+
 
           ${
   student.ativo !== false
@@ -600,6 +618,12 @@ function bindStudentActions() {
 if (action === "reactivate") {
 
   reactivateStudent(student, button);
+
+}
+
+if (action === "toggle-role") {
+
+  toggleStudentRole(student, button);
 
 }
 
@@ -726,6 +750,82 @@ async function reactivateStudent(student, button) {
   }
 
 }
+
+
+
+async function toggleStudentRole(student, button) {
+
+  if (!firebaseUpdate || !firebaseRef || !db) {
+    alert("Firebase não está conectado.");
+    return;
+  }
+
+  const currentType =
+    ["admin", "adm"].includes(student.tipo)
+      ? "admin"
+      : "aluno";
+
+  const newType =
+    currentType === "admin" ? "aluno" : "admin";
+
+  const confirmed = confirm(
+    `Deseja transformar ${student.nomeCompleto} em ${
+      newType === "admin" ? "administrador" : "aluno"
+    }?`
+  );
+
+  if (!confirmed) return;
+
+  if (
+    newType === "aluno" &&
+    auth?.currentUser?.uid === student.uid
+  ) {
+    alert("Você não pode remover seu próprio acesso administrativo.");
+    return;
+  }
+
+  try {
+    button.disabled = true;
+
+    if (newType === "aluno") {
+      const snapshot = await firebaseGet(
+        firebaseRef(db, "usuarios")
+      );
+
+      const users = snapshot.exists() ? snapshot.val() : {};
+
+      const adminCount = Object.values(users).filter(user =>
+        user && ["admin", "adm"].includes(user.tipo)
+      ).length;
+
+      if (adminCount <= 1) {
+        alert("Não é possível remover o último administrador.");
+        button.disabled = false;
+        return;
+      }
+    }
+
+    const updates = {};
+
+    updates[`usuarios/${student.uid}/tipo`] = newType;
+
+    await firebaseUpdate(firebaseRef(db), updates);
+
+    student.tipo = newType;
+
+    renderStudents();
+
+    alert("Perfil alterado com sucesso!");
+
+  } catch (error) {
+    console.error("Erro ao alterar perfil:", error);
+
+    alert("Não foi possível alterar o perfil.");
+
+    button.disabled = false;
+  }
+}
+
 // ============================================================
 // VISUALIZAR
 // ============================================================
