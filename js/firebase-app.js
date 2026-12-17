@@ -58,15 +58,16 @@ export async function initFirebase() {
     EmailAuthProvider: firebaseAuth.EmailAuthProvider,
     reauthenticateWithCredential: firebaseAuth.reauthenticateWithCredential,
     updatePassword: firebaseAuth.updatePassword,
-
-    // Realtime Database
+// Realtime Database
 ref: firebaseDatabase.ref,
 get: firebaseDatabase.get,
 onValue: firebaseDatabase.onValue,
 set: firebaseDatabase.set,
-    push: firebaseDatabase.push,
-    remove: firebaseDatabase.remove,
-    update: firebaseDatabase.update,
+push: firebaseDatabase.push,
+remove: firebaseDatabase.remove,
+update: firebaseDatabase.update,
+onDisconnect: firebaseDatabase.onDisconnect,
+serverTimestamp: firebaseDatabase.serverTimestamp,
 
     // Firebase Storage
     getStorage: firebaseStorage.getStorage,

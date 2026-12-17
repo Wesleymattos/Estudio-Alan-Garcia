@@ -16,6 +16,9 @@ let auth = null;
 let firebaseFns = null;
 let unsubscribeStudentStatus = null;
 let studentAccessBlocked = false;
+let unsubscribeStudentPresence = null;
+let currentPresenceUid = null;
+
 
 
 
@@ -1372,36 +1375,108 @@ function updateAgendaSummary(appointments) {
 }
 
 
+
+// ============================================================
+// PRESENÇA ONLINE / OFFLINE
+// ============================================================
+
+async function startStudentPresence(user, userData) {
+  if (!user || !db || !firebaseFns) return;
+
+  // Evita iniciar duas vezes para o mesmo usuário.
+  if (currentPresenceUid === user.uid) return;
+
+  currentPresenceUid = user.uid;
+
+  const presenceRef = firebaseFns.ref(
+    db,
+    `presenca/${user.uid}`
+  );
+
+  const connectedRef = firebaseFns.ref(
+    db,
+    ".info/connected"
+  );
+
+  unsubscribeStudentPresence?.();
+
+  unsubscribeStudentPresence = firebaseFns.onValue(
+    connectedRef,
+    async (snapshot) => {
+      if (snapshot.val() !== true) return;
+
+      try {
+        const offlineData = {
+          online: false,
+          ultimaAtividade: firebaseFns.serverTimestamp()
+        };
+
+        // Agenda a marcação de offline caso a conexão caia.
+        await firebaseFns.onDisconnect(presenceRef).set(
+          offlineData
+        );
+
+        // Marca o aluno como online.
+        await firebaseFns.set(presenceRef, {
+          online: true,
+          nome: userData.nome || user.displayName || "Aluno",
+          tipo: "aluno",
+          ultimaAtividade: firebaseFns.serverTimestamp()
+        });
+
+        console.log("Presença do aluno atualizada: online");
+
+      } catch (error) {
+        console.error(
+          "Erro ao atualizar presença do aluno:",
+          error
+        );
+      }
+    }
+  );
+}
+
+
+
 // ============================================================
 // LOGOUT
 // ============================================================
 
 async function logoutStudent() {
-
-  if (!auth || !firebaseFns) {
-    return;
-  }
+  if (!auth || !firebaseFns) return;
 
   try {
+    // Encerra o monitoramento da conexão.
+    if (unsubscribeStudentPresence) {
+      unsubscribeStudentPresence();
+      unsubscribeStudentPresence = null;
+    }
 
+    // Marca o aluno como offline.
+    if (currentPresenceUid) {
+      const presenceRef = firebaseFns.ref(
+        db,
+        `presenca/${currentPresenceUid}`
+      );
+
+      await firebaseFns.set(presenceRef, {
+        online: false,
+        ultimaAtividade: firebaseFns.serverTimestamp()
+      });
+
+      currentPresenceUid = null;
+    }
+
+    // Encerra a sessão.
     await firebaseFns.signOut(auth);
 
-    window.location.href =
-      "login.html";
+    window.location.href = "login.html";
 
   } catch (error) {
+    console.error("Erro ao sair:", error);
 
-    console.error(
-      "Erro ao sair:",
-      error
-    );
-
-    alert(
-      "Não foi possível sair. Tente novamente."
-    );
-
+    alert("Não foi possível sair. Tente novamente.");
   }
-
 }
 
 
@@ -1530,11 +1605,29 @@ function monitorStudentStatus(uid) {
           unsubscribeStudentStatus = null;
         }
 
-        try {
-          await firebaseFns.signOut(auth);
-        } catch (error) {
-          console.error("Erro ao encerrar sessão:", error);
-        }
+try {
+  if (unsubscribeStudentPresence) {
+    unsubscribeStudentPresence();
+    unsubscribeStudentPresence = null;
+  }
+
+  const presenceRef = firebaseFns.ref(
+    db,
+    `presenca/${uid}`
+  );
+
+  await firebaseFns.set(presenceRef, {
+    online: false,
+    ultimaAtividade: firebaseFns.serverTimestamp()
+  });
+
+  currentPresenceUid = null;
+
+  await firebaseFns.signOut(auth);
+
+} catch (error) {
+  console.error("Erro ao encerrar sessão:", error);
+}
 
         showAccessMessage(
           "Seu acesso foi desativado pelo administrador."
@@ -1704,10 +1797,13 @@ if (!user) {
     }
 
 
-   const studentData =
+const studentData =
   studentSnapshot.val();
 
-  monitorStudentStatus(user.uid);
+// Inicia o monitoramento de presença online/offline.
+await startStudentPresence(user, userData);
+
+monitorStudentStatus(user.uid);
 
 
 // --------------------------------------------------------
