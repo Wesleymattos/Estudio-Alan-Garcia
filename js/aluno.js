@@ -16,8 +16,11 @@ let auth = null;
 let firebaseFns = null;
 let unsubscribeStudentStatus = null;
 let studentAccessBlocked = false;
+
 let unsubscribeStudentPresence = null;
 let currentPresenceUid = null;
+let currentPresenceName = null;
+let loginRegisteredUid = null;
 
 
 
@@ -1437,7 +1440,6 @@ async function startStudentPresence(user, userData) {
 }
 
 
-
 // ============================================================
 // LOGOUT
 // ============================================================
@@ -1446,17 +1448,33 @@ async function logoutStudent() {
   if (!auth || !firebaseFns) return;
 
   try {
-    // Encerra o monitoramento da conexão.
-    if (unsubscribeStudentPresence) {
-      unsubscribeStudentPresence();
-      unsubscribeStudentPresence = null;
-    }
-
-    // Marca o aluno como offline.
     if (currentPresenceUid) {
+      // Guarda os dados antes de limpar as variáveis.
+      const uid = currentPresenceUid;
+      const nome = currentPresenceName || "Aluno";
+
+      // 1. Registra a saída no histórico.
+      const logoutRef = firebaseFns.push(
+        firebaseFns.ref(db, "historico/logouts")
+      );
+
+      await firebaseFns.set(logoutRef, {
+        uid: uid,
+        nome: nome,
+        tipo: "aluno",
+        horario: firebaseFns.serverTimestamp()
+      });
+
+      // 2. Encerra o monitoramento da conexão.
+      if (unsubscribeStudentPresence) {
+        unsubscribeStudentPresence();
+        unsubscribeStudentPresence = null;
+      }
+
+      // 3. Marca o aluno como offline.
       const presenceRef = firebaseFns.ref(
         db,
-        `presenca/${currentPresenceUid}`
+        `presenca/${uid}`
       );
 
       await firebaseFns.set(presenceRef, {
@@ -1464,10 +1482,13 @@ async function logoutStudent() {
         ultimaAtividade: firebaseFns.serverTimestamp()
       });
 
+      // 4. Limpa os dados da sessão.
       currentPresenceUid = null;
+      currentPresenceName = null;
+      loginRegisteredUid = null;
     }
 
-    // Encerra a sessão.
+    // 5. Encerra a autenticação.
     await firebaseFns.signOut(auth);
 
     window.location.href = "login.html";
@@ -1800,7 +1821,27 @@ if (!user) {
 const studentData =
   studentSnapshot.val();
 
-// Inicia o monitoramento de presença online/offline.
+  currentPresenceName =
+  studentData.nomeCompleto || userData.nome || "Aluno";
+
+// Registra entrada apenas uma vez por sessão autenticada.
+if (loginRegisteredUid !== user.uid) {
+  const loginRef = firebaseFns.push(
+    firebaseFns.ref(db, "historico/logins")
+  );
+
+  await firebaseFns.set(loginRef, {
+    uid: user.uid,
+    nome: currentPresenceName,
+    email: user.email || "",
+    tipo: "aluno",
+    horario: firebaseFns.serverTimestamp()
+  });
+
+  loginRegisteredUid = user.uid;
+}
+
+// Inicia presença online
 await startStudentPresence(user, userData);
 
 monitorStudentStatus(user.uid);

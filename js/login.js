@@ -31,6 +31,68 @@ let db = null;
 let auth = null;
 let firebaseFns = null;
 
+let unsubscribeAdminPresence = null;
+let currentAdminPresenceUid = null;
+let currentAdminPresenceName = null;
+let adminLoginRegisteredUid = null;
+
+
+
+// ============================================================
+// PRESENÇA ONLINE / OFFLINE DO ADMINISTRADOR
+// ============================================================
+
+async function startAdminPresence(user, userData) {
+  if (!user || !db || !firebaseFns) return;
+
+  if (currentAdminPresenceUid === user.uid) return;
+
+  currentAdminPresenceUid = user.uid;
+  currentAdminPresenceName =
+    userData.nome || user.displayName || "Administrador";
+
+  const presenceRef = firebaseFns.ref(
+    db,
+    `presenca/${user.uid}`
+  );
+
+  const connectedRef = firebaseFns.ref(
+    db,
+    ".info/connected"
+  );
+
+  unsubscribeAdminPresence?.();
+
+  unsubscribeAdminPresence = firebaseFns.onValue(
+    connectedRef,
+    async (snapshot) => {
+      if (snapshot.val() !== true) return;
+
+      try {
+        await firebaseFns.onDisconnect(presenceRef).set({
+          online: false,
+          ultimaAtividade: firebaseFns.serverTimestamp()
+        });
+
+        await firebaseFns.set(presenceRef, {
+          online: true,
+          nome: currentAdminPresenceName,
+          tipo: "admin",
+          ultimaAtividade: firebaseFns.serverTimestamp()
+        });
+
+        console.log("Presença do administrador: online");
+
+      } catch (error) {
+        console.error(
+          "Erro ao atualizar presença do administrador:",
+          error
+        );
+      }
+    }
+  );
+}
+
 
 
 
@@ -167,15 +229,35 @@ if (user && loginLoadingStartedAt) {
 
     if (userData.tipo === "admin") {
 
-      updateAdminUser(
-        userData,
-        user
-      );
+  // Registra entrada apenas uma vez por sessão autenticada.
+  if (adminLoginRegisteredUid !== user.uid) {
+    const loginRef = firebaseFns.push(
+      firebaseFns.ref(db, "historico/logins")
+    );
 
-      showAdmin();
+    await firebaseFns.set(loginRef, {
+      uid: user.uid,
+      nome: userData.nome || user.displayName || "Administrador",
+      email: user.email || "",
+      tipo: "admin",
+      horario: firebaseFns.serverTimestamp()
+    });
 
-      return;
-    }
+    adminLoginRegisteredUid = user.uid;
+  }
+
+  // Inicia presença online.
+  await startAdminPresence(user, userData);
+
+  updateAdminUser(
+    userData,
+    user
+  );
+
+  showAdmin();
+
+  return;
+}
 
 
     // --------------------------------------------------------
@@ -464,15 +546,53 @@ setLoginLoading(false);
 // ============================================================
 // LOGOUT
 // ============================================================
+// ============================================================
+// LOGOUT
+// ============================================================
 
 async function logout() {
-
   if (!auth || !firebaseFns) {
     return;
   }
 
-
   try {
+    if (currentAdminPresenceUid) {
+      const uid = currentAdminPresenceUid;
+      const nome = currentAdminPresenceName || "Administrador";
+
+      // Registra a saída no histórico.
+      const logoutRef = firebaseFns.push(
+        firebaseFns.ref(db, "historico/logouts")
+      );
+
+      await firebaseFns.set(logoutRef, {
+        uid,
+        nome,
+        tipo: "admin",
+        horario: firebaseFns.serverTimestamp()
+      });
+
+      // Encerra o monitoramento da conexão.
+      if (unsubscribeAdminPresence) {
+        unsubscribeAdminPresence();
+        unsubscribeAdminPresence = null;
+      }
+
+      // Marca o administrador como offline.
+      const presenceRef = firebaseFns.ref(
+        db,
+        `presenca/${uid}`
+      );
+
+      await firebaseFns.set(presenceRef, {
+        online: false,
+        ultimaAtividade: firebaseFns.serverTimestamp()
+      });
+
+      currentAdminPresenceUid = null;
+      currentAdminPresenceName = null;
+      adminLoginRegisteredUid = null;
+    }
 
     await firebaseFns.signOut(auth);
 
@@ -483,14 +603,8 @@ async function logout() {
     }
 
   } catch (error) {
-
-    console.error(
-      "Erro ao sair:",
-      error
-    );
-
+    console.error("Erro ao sair:", error);
   }
-
 }
 
 
