@@ -872,24 +872,29 @@ function initEvents() {
   // MENU LATERAL
   // -----------------------------------------
 
-  document
-    .querySelectorAll(
-      ".admin-nav-item"
-    )
-    .forEach(button => {
+document
+  .querySelectorAll(
+    ".admin-nav-item"
+  )
+  .forEach(button => {
 
-      button.addEventListener(
-        "click",
-        () => {
+    button.addEventListener(
+      "click",
+      () => {
 
-          showSection(
-            button.dataset.section
-          );
-
+        // Ignora links que abrem outras páginas.
+        if (!button.dataset.section) {
+          return;
         }
-      );
 
-    });
+        showSection(
+          button.dataset.section
+        );
+
+      }
+    );
+
+  });
 
 
   // -----------------------------------------
