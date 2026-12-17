@@ -340,6 +340,281 @@ function renderStudent(studentData) {
 }
 
 
+
+async function showFirstAccessWelcome(uid, userData, studentData) {
+
+  // Se já viu as boas-vindas, não exibe novamente.
+  if (userData.boasVindasVistas === true) return;
+
+  const firstName = (
+    studentData.nomeCompleto ||
+    userData.nome ||
+    "Aluno"
+  ).trim().split(/\s+/)[0];
+
+  // Evita duplicar o cartão.
+  if (document.querySelector("#studentWelcomeOverlay")) return;
+
+  // Estilos da animação.
+  if (!document.querySelector("#studentWelcomeStyles")) {
+
+    const style = document.createElement("style");
+    style.id = "studentWelcomeStyles";
+
+    style.textContent = `
+      .student-welcome-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(5, 6, 8, .88);
+        backdrop-filter: blur(8px);
+        animation: welcomeFade .5s ease;
+      }
+
+      .student-welcome-card {
+        position: relative;
+        width: min(100%, 480px);
+        padding: 42px 30px;
+        text-align: center;
+        color: white;
+        background: #191c22;
+        border: 1px solid rgba(255, 122, 24, .5);
+        border-radius: 22px;
+        box-shadow: 0 20px 80px rgba(0,0,0,.5);
+        animation: welcomeCard .7s cubic-bezier(.2,.8,.2,1);
+      }
+
+      .student-welcome-icon {
+        font-size: 48px;
+        margin-bottom: 18px;
+      }
+
+      .student-welcome-card h2 {
+        font-size: 29px;
+        margin: 0 0 10px;
+        color: white;
+      }
+
+      .student-welcome-name {
+        color: #ff8125;
+        font-size: 27px;
+        font-weight: 800;
+        margin: 12px 0 20px;
+      }
+
+      .student-welcome-message {
+        color: #d1d5db;
+        line-height: 1.7;
+        margin-bottom: 25px;
+      }
+
+      .student-welcome-quote {
+        color: white;
+        font-weight: 700;
+        font-size: 18px;
+        margin-bottom: 25px;
+      }
+
+      .student-welcome-button {
+        width: 100%;
+        border: 0;
+        border-radius: 10px;
+        padding: 15px;
+        background: #ff8125;
+        color: #17191e;
+        font-weight: 800;
+        font-size: 15px;
+        cursor: pointer;
+      }
+
+      .student-welcome-button:disabled {
+        opacity: .6;
+        cursor: wait;
+      }
+
+      .student-welcome-confetti {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+      }
+
+      .student-welcome-confetti span {
+        position: absolute;
+        top: -20px;
+        left: var(--left);
+        width: 9px;
+        height: 15px;
+        border-radius: 2px;
+        background: var(--color);
+        animation: welcomeConfetti var(--duration) linear var(--delay) infinite;
+      }
+
+      @keyframes welcomeFade {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+
+      @keyframes welcomeCard {
+        from {
+          opacity: 0;
+          transform: translateY(35px) scale(.92);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      @keyframes welcomeConfetti {
+        to {
+          transform: translate3d(var(--drift), 110vh, 0) rotate(720deg);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .student-welcome-overlay,
+        .student-welcome-card,
+        .student-welcome-confetti span {
+          animation: none !important;
+        }
+      }
+    `;
+
+    document.head.appendChild(style);
+  }
+
+  // Cria o cartão.
+  const overlay = document.createElement("div");
+
+  overlay.id = "studentWelcomeOverlay";
+  overlay.className = "student-welcome-overlay";
+
+  overlay.innerHTML = `
+    <div class="student-welcome-confetti"></div>
+
+    <div class="student-welcome-card">
+
+      <div class="student-welcome-icon">🎉</div>
+
+      <h2>Seja bem-vindo!</h2>
+
+      <div class="student-welcome-name">
+        ${escapeHtml(firstName)}!
+      </div>
+
+      <p class="student-welcome-message">
+        Hoje começa uma nova etapa da sua jornada.
+        Estamos aqui para acompanhar cada conquista sua.
+      </p>
+
+      <div class="student-welcome-quote">
+        "Grandes resultados começam com pequenas decisões."
+      </div>
+
+      <button
+        type="button"
+        class="student-welcome-button"
+        id="studentWelcomeButton"
+      >
+        VAMOS COMEÇAR!
+      </button>
+
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  // Gera os confetes.
+  const confettiContainer = overlay.querySelector(
+    ".student-welcome-confetti"
+  );
+
+  const colors = [
+    "#ff8125",
+    "#ffffff",
+    "#ffc107",
+    "#ff5722",
+    "#f5a623"
+  ];
+
+  for (let i = 0; i < 65; i++) {
+
+    const piece = document.createElement("span");
+
+    piece.style.setProperty(
+      "--left",
+      `${Math.random() * 100}%`
+    );
+
+    piece.style.setProperty(
+      "--color",
+      colors[i % colors.length]
+    );
+
+    piece.style.setProperty(
+      "--duration",
+      `${3 + Math.random() * 4}s`
+    );
+
+    piece.style.setProperty(
+      "--delay",
+      `${Math.random() * 4}s`
+    );
+
+    piece.style.setProperty(
+      "--drift",
+      `${Math.random() * 180 - 90}px`
+    );
+
+    confettiContainer.appendChild(piece);
+  }
+
+  // Salva no Firebase somente quando o aluno clicar.
+  const button = overlay.querySelector("#studentWelcomeButton");
+
+  button.addEventListener("click", async () => {
+
+    button.disabled = true;
+    button.textContent = "SALVANDO...";
+
+    try {
+
+      await firebaseFns.set(
+        firebaseFns.ref(
+          db,
+          `usuarios/${uid}/boasVindasVistas`
+        ),
+        true
+      );
+
+      overlay.remove();
+
+    } catch (error) {
+
+      console.error(
+        "Erro ao registrar boas-vindas:",
+        error
+      );
+
+      button.disabled = false;
+      button.textContent = "TENTAR NOVAMENTE";
+
+      alert(
+        "Não foi possível registrar sua confirmação. Tente novamente."
+      );
+
+    }
+
+  });
+
+}
+
+
 // ============================================================
 // CARREGAR AGENDA DO ALUNO
 // ============================================================
@@ -1442,6 +1717,15 @@ if (!user) {
 renderStudent(
   studentData
 );
+
+
+
+await showFirstAccessWelcome(
+  user.uid,
+  userData,
+  studentData
+);
+
 
 
 // --------------------------------------------------------

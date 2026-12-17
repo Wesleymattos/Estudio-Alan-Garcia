@@ -80,10 +80,11 @@ async function initFirebase() {
       firebaseDatabase.getDatabase(app);
 
 
-    firebaseFns = {
-      ref: firebaseDatabase.ref,
-      set: firebaseDatabase.set
-    };
+firebaseFns = {
+  ref: firebaseDatabase.ref,
+  set: firebaseDatabase.set,
+  get: firebaseDatabase.get
+};
 
 
     console.log(
@@ -559,21 +560,34 @@ peso: {
 
     };
 
-    await firebaseFns.set(
-      firebaseFns.ref(db, `alunos/${editingStudentUid}`),
-      studentData
-    );
+    // Salva os dados atualizados do aluno, incluindo o histórico de peso
+await firebaseFns.set(
+  firebaseFns.ref(db, `alunos/${editingStudentUid}`),
+  studentData
+);
 
-    await firebaseFns.set(
-      firebaseFns.ref(db, `usuarios/${editingStudentUid}`),
-      {
-        nome: name,
-        email: previous.email,
-        tipo: "aluno",
-        ativo: previous.status !== "inativo",
-        dataCadastro: previous.dataCadastro || now
-      }
-    );
+// Busca os dados atuais da conta do aluno
+const userSnapshot = await firebaseFns.get(
+  firebaseFns.ref(db, `usuarios/${editingStudentUid}`)
+);
+
+const userData = userSnapshot.exists()
+  ? userSnapshot.val()
+  : {};
+
+// Atualiza os dados preservando os campos existentes
+await firebaseFns.set(
+  firebaseFns.ref(db, `usuarios/${editingStudentUid}`),
+  {
+    ...userData,
+    nome: name,
+    email: previous.email,
+    tipo: "aluno",
+    ativo: previous.status !== "inativo",
+    dataCadastro: userData.dataCadastro || previous.dataCadastro || now,
+    boasVindasVistas: userData.boasVindasVistas ?? false
+  }
+);
 
     setStudentMessage("Cadastro atualizado com sucesso!", "success");
 
@@ -905,19 +919,23 @@ async function createStudent(event) {
     // USUÁRIO DO SISTEMA
     // -----------------------------------------
 
-    const userData = {
 
-      nome: name,
+const userData = {
 
-      email,
+  nome: name,
 
-      tipo: "aluno",
+  email,
 
-      ativo: true,
+  tipo: "aluno",
 
-      dataCadastro: now
+  ativo: true,
 
-    };
+  dataCadastro: now,
+
+  boasVindasVistas: false
+
+};
+
 
 
     setStudentMessage(
