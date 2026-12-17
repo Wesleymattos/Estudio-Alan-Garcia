@@ -1,0 +1,191 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Histórico | Studio Alan Garcia</title>
+
+  <link rel="stylesheet" href="css/style.css">
+
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+  >
+</head>
+
+<body class="login-body">
+
+  <div class="admin-panel">
+
+    <!-- CABEÇALHO MOBILE -->
+    <div class="admin-mobile-header">
+      <div class="admin-mobile-logo">
+        <img
+          src="assets/logo-alan-garcia.png"
+          alt="Studio Alan Garcia"
+        >
+      </div>
+    </div>
+
+    <div class="admin-overlay" id="adminOverlay"></div>
+
+    <!-- SIDEBAR -->
+    <aside class="admin-sidebar">
+
+      <div class="admin-brand">
+        <img
+          src="assets/logo-alan-garcia.png"
+          alt="Studio Alan Garcia"
+        >
+      </div>
+
+      <div class="admin-user">
+
+        <div class="admin-user-avatar">
+          AG
+        </div>
+
+        <div>
+          <strong>Alan Garcia</strong>
+          <span>Administrador</span>
+        </div>
+
+      </div>
+
+      <nav class="admin-nav">
+
+        <a href="login.html" class="admin-nav-item">
+          <i class="fa-solid fa-house"></i>
+          <span>Dashboard</span>
+        </a>
+
+        <a href="login.html" class="admin-nav-item">
+          <i class="fa-solid fa-users"></i>
+          <span>Alunos</span>
+        </a>
+
+        <a href="login.html" class="admin-nav-item">
+          <i class="fa-solid fa-calendar-days"></i>
+          <span>Agenda</span>
+        </a>
+
+        <a href="login.html" class="admin-nav-item">
+          <i class="fa-solid fa-calendar-week"></i>
+          <span>Calendário</span>
+        </a>
+
+        <a href="login.html" class="admin-nav-item">
+          <i class="fa-solid fa-dumbbell"></i>
+          <span>Treinos</span>
+        </a>
+
+        <a href="login.html" class="admin-nav-item">
+          <i class="fa-solid fa-wallet"></i>
+          <span>Financeiro</span>
+        </a>
+
+        <a href="login.html" class="admin-nav-item">
+          <i class="fa-solid fa-gear"></i>
+          <span>Configurações</span>
+        </a>
+
+        <a
+          href="historico.html"
+          class="admin-nav-item active"
+        >
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>Histórico</span>
+        </a>
+
+      </nav>
+
+      <div class="admin-sidebar-footer">
+
+        <a href="login.html" class="admin-site-link">
+          <i class="fa-solid fa-arrow-left"></i>
+          Voltar ao painel
+        </a>
+
+        <a href="index.html" class="admin-site-link">
+          <i class="fa-solid fa-globe"></i>
+          Ver site
+        </a>
+
+      </div>
+
+    </aside>
+
+    <!-- ÁREA PRINCIPAL -->
+    <main class="admin-main">
+
+      <header class="admin-header">
+
+        <div>
+          <p class="eyebrow">SISTEMA</p>
+          <h1>Histórico de atividades</h1>
+        </div>
+
+        <div class="admin-header-status">
+          <span class="admin-status-dot"></span>
+          Área administrativa
+        </div>
+
+      </header>
+
+      <section class="admin-section active">
+
+        <div class="admin-page-header">
+          <div>
+            <h2>Atividades recentes</h2>
+            <p>
+              Consulte os cadastros e acessos realizados no sistema.
+            </p>
+          </div>
+        </div>
+
+        <div class="admin-card">
+
+          <div class="student-list-toolbar">
+
+            <div>
+              <p class="eyebrow">REGISTROS</p>
+              <h3>Histórico do sistema</h3>
+            </div>
+
+            <button
+              id="historicoAtualizar"
+              class="btn btn-secondary"
+              type="button"
+            >
+              <i class="fa-solid fa-rotate"></i>
+              Atualizar
+            </button>
+
+          </div>
+
+          <div
+            id="historicoStatus"
+            class="firebase-status"
+          >
+            Carregando histórico...
+          </div>
+
+          <div id="historicoLista">
+            <p>Nenhuma atividade registrada.</p>
+          </div>
+
+        </div>
+
+      </section>
+
+    </main>
+
+  </div>
+
+  <script type="module" src="js/historico.js"></script>
+
+</body>
+</html>
